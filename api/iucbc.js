@@ -1,6 +1,6 @@
 // Datos de pauta del reporte de IUCBC leídos en vivo desde las APIs de Google Ads y Meta
 // (antes inversión y leads por canal se cargaban a mano en el Google Sheet).
-// Leads en CRM, Calificados, Cierres y Objetivos siguen saliendo del Sheet.
+// Leads en CRM, Calificados, Cierres y Objetivos los carga el equipo (api/iucbc-crm.js).
 //
 // Variables de entorno en Vercel:
 //   META_ACCESS_TOKEN        token del usuario del sistema de BriefBang (ads_read), compartido con Mercado Colón
@@ -64,18 +64,24 @@ function carreraOf(id, name) {
 
 // Meta: las carreras se asignan por nombre de campaña. Las tecnicaturas van en una sola
 // campaña con un conjunto de anuncios por tecnicatura, así que ahí manda el nombre del
-// conjunto. Las charlas informativas van a "Charlas", aparte de las carreras. Lo que no es
-// de una carrera (tráfico a Instagram, publicaciones promocionadas) va a Branding IUCBC.
+// conjunto. Las charlas informativas van a "Charlas", aparte de las carreras. El tráfico a
+// Instagram (bb_Tráfico_IG) corre con piezas de Medicina y se le imputa a Medicina. Lo que no
+// es de una carrera (publicaciones promocionadas) va a Branding IUCBC.
 const META_TECNICATURA_PATTERNS = CAMPAIGN_PATTERNS.slice(4); // enfermería, cardio, hemoterapia, instrumentación
+// "charla" en el nombre, o el formulario de inscripción de una charla promocionado desde
+// Instagram, que toma el link como nombre: DskhELxq5RhuiKRj8 = charla de Enfermería (14/12/2026).
+const META_CHARLAS = /charla|DskhELxq5RhuiKRj8/i;
 function metaCarreraOf(campaignName, adsetName) {
   // Las charlas informativas van aparte: no suman a la carrera de la que hablan.
-  if (/charla/i.test(campaignName || "")) return "Charlas";
+  if (META_CHARLAS.test(campaignName || "")) return "Charlas";
   if (/tecnicatura/i.test(campaignName || "")) {
     const hit = META_TECNICATURA_PATTERNS.find(([re]) => re.test(adsetName || ""));
     return hit ? hit[1] : null;
   }
   const hit = CAMPAIGN_PATTERNS.slice(0, 3).find(([re]) => re.test(campaignName || ""));
-  return hit ? hit[1] : "Branding IUCBC";
+  if (hit) return hit[1];
+  if (/tr[aá]fico_ig/i.test((campaignName || "").normalize("NFC"))) return "Medicina";
+  return "Branding IUCBC";
 }
 
 const pad = n => String(n).padStart(2, "0");
@@ -270,3 +276,6 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", partial ? "s-maxage=60" : "s-maxage=900, stale-while-revalidate=3600");
   res.status(200).json(out);
 };
+
+// Lo usa api/iucbc-anuncios.js
+Object.assign(module.exports, { metaCarreraOf, SINCE, META_API_VERSION, todayAR, clean, digits });

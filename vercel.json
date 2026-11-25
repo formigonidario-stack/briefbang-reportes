@@ -11,6 +11,10 @@
     {
       "source": "/iucbc/crm",
       "destination": "/api/iucbc-crm"
+    },
+    {
+      "source": "/iucbc/anuncios",
+      "destination": "/api/iucbc-anuncios"
     }
   ]
 }
