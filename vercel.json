@@ -5,6 +5,10 @@
       "destination": "/api/mercado-colon"
     },
     {
+      "source": "/mercado-colon/embudo",
+      "destination": "/api/mercado-colon-embudo"
+    },
+    {
       "source": "/iucbc/data",
       "destination": "/api/iucbc"
     },

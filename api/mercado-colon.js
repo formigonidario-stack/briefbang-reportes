@@ -5,14 +5,16 @@
 //   META_ACCESS_TOKEN          token del usuario del sistema (BriefBang App, permiso ads_read)
 //   MERCADO_COLON_AD_ACCOUNT   act_1646545253526806
 //
-// Devuelve las mismas filas que antes salían del Sheet, una por semana (lunes a domingo,
-// cortada en el cambio de mes):
-//   Locatarios: { campana, mes, semana, inversion, leads }
-//   Branding:   { campana, mes, semana, objetivo, inversion, resultado, contenido }
+// Devuelve filas por semana (lunes a domingo, cortada en el cambio de mes):
+//   Locatarios / Franquicias (embudo de leads): { campana, mes, semana, inversion, leads }
+//   Orgánico / Branding (resultados):           { campana, mes, semana, objetivo, inversion, resultado, contenido }
 //
-// Clasificación: campañas con objetivo de Leads → Locatarios; el resto → Branding,
-// donde el resultado es el que Meta reporta para el objetivo de optimización y el
-// contenido es el nombre del anuncio.
+// Clasificación por nombre de campaña en Meta: la campaña va al grupo cuyo nombre contiene
+// (sin importar mayúsculas ni tildes): "locatario", "franquicia", "organico", "branding".
+// Campañas sin ninguna de esas palabras (las primeras de la cuenta): objetivo de Leads →
+// Locatarios; el resto → Orgánico.
+// En Orgánico y Branding el resultado es el que Meta reporta para el objetivo de
+// optimización y el contenido es el nombre del anuncio.
 
 const API_VERSION = "v21.0";
 const SINCE = "2026-10-01"; // inicio de la pauta de Mercado Colón
@@ -33,6 +35,23 @@ const OBJETIVOS = {
   "onsite_conversion.messaging_conversation_started_7d": "Conversaciones iniciadas",
 };
 const LEAD_ACTIONS = ["lead", "onsite_conversion.lead_grouped"];
+
+// Grupo del reporte → palabra que tiene que aparecer en el nombre de la campaña en Meta.
+const GRUPOS = [
+  { campana: "Locatarios", key: "locatarios", match: "locatario", tipo: "leads" },
+  { campana: "Franquicias", key: "franquicias", match: "franquicia", tipo: "leads" },
+  { campana: "Organico", key: "organico", match: "organic", tipo: "resultados" },
+  { campana: "Branding", key: "branding", match: "branding", tipo: "resultados" },
+];
+const normalizar = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const isLeadsObjective = o => o === "OUTCOME_LEADS" || o === "LEAD_GENERATION";
+
+function grupoDe(campaignName, objective) {
+  const n = normalizar(campaignName);
+  const g = GRUPOS.find(x => n.includes(x.match));
+  if (g) return g;
+  return GRUPOS.find(x => x.campana === (isLeadsObjective(objective) ? "Locatarios" : "Organico"));
+}
 
 const pad = n => String(n).padStart(2, "0");
 const dmy = d => `${pad(d.getUTCDate())}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
@@ -90,35 +109,34 @@ async function fetchAllInsights(account, token, until) {
 }
 
 function toRecords(daily) {
-  const leads = new Map();
-  const brand = new Map();
+  const rows = new Map();
   for (const r of daily) {
     const spend = num(r.spend);
     const { mes, semana } = bucketOf(r.date_start);
-    if (r.objective === "OUTCOME_LEADS" || r.objective === "LEAD_GENERATION") {
-      const k = `${mes}|${semana}`;
-      const row = leads.get(k) || { campana: "Locatarios", mes, semana, inversion: 0, leads: 0 };
+    const grupo = grupoDe(r.campaign_name, r.objective);
+    const campana = grupo.campana;
+    if (grupo.tipo === "leads") {
+      const k = `${campana}|${mes}|${semana}`;
+      const row = rows.get(k) || { campana, mes, semana, inversion: 0, leads: 0 };
       row.inversion += spend;
       row.leads += actionValue(r.actions, LEAD_ACTIONS);
-      leads.set(k, row);
+      rows.set(k, row);
     } else {
       const res = (r.results || [])[0];
       const indicator = res ? res.indicator : "";
       const resultado = res ? num(((res.values || [])[0] || {}).value) : 0;
       const objetivo = OBJETIVOS[indicator] || indicator || "Sin objetivo";
       const contenido = (r.ad_name || "").trim();
-      const k = `${mes}|${semana}|${objetivo}|${contenido}`;
-      const row = brand.get(k) || { campana: "Branding", mes, semana, objetivo, inversion: 0, resultado: 0, contenido };
+      const k = `${campana}|${mes}|${semana}|${objetivo}|${contenido}`;
+      const row = rows.get(k) || { campana, mes, semana, objetivo, inversion: 0, resultado: 0, contenido };
       row.inversion += spend;
       row.resultado += resultado;
-      brand.set(k, row);
+      rows.set(k, row);
     }
   }
   const round = row => ({ ...row, inversion: Math.round(row.inversion * 100) / 100 });
-  return {
-    locatarios: [...leads.values()].map(round),
-    branding: [...brand.values()].filter(r => r.inversion > 0 || r.resultado > 0).map(round),
-  };
+  const all = [...rows.values()].filter(r => r.inversion > 0 || r.leads > 0 || r.resultado > 0).map(round);
+  return Object.fromEntries(GRUPOS.map(g => [g.key, all.filter(r => r.campana === g.campana)]));
 }
 
 module.exports = async (req, res) => {
