@@ -76,6 +76,10 @@
   .dd-option input[type="checkbox"] { accent-color: var(--primary); }
   .dd-divider { height: 1px; background: var(--grid); margin: 4px 2px; }
   .dd-all { font-size: 12px; color: var(--primary); padding: 6px 8px; cursor: pointer; }
+  .dd-actions { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+  .dd-actions .dd-clear { color: var(--text-muted); }
+  .dd-actions .dd-clear:hover, .dd-actions .dd-all:hover { text-decoration: underline; }
+  .empty-selection { grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); border: 1px dashed var(--border); border-radius: 10px; padding: 16px; }
   /* Filtro Semana como calendario: se selecciona la fila entera (lunes a domingo) */
   .dropdown-panel.cal-panel { min-width: 292px; max-height: none; padding: 8px; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 8px; }
@@ -253,9 +257,10 @@
   .edit-btn.save { background: var(--primary); border-color: var(--primary); color: #fff; width: auto; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .edit-actions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
   .edit-input { width: 72px; padding: 5px 6px; border: 1px solid var(--c); border-radius: 6px; font: inherit; font-size: 13px; text-align: right; color: var(--text-primary); background: var(--surface-1); }
-  tr.editing td { background: color-mix(in srgb, var(--c) 6%, var(--surface-1)); }
-  .lead-table td, .lead-table th { padding-left: 8px; padding-right: 8px; }
-  .loaded-by { display: block; font-size: 10px; color: var(--text-muted); font-weight: 400; }
+  .funnel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--grid); font-size: 12px; color: var(--text-muted); }
+  .edit-btn.edit-wide { width: auto; padding: 0 12px; font-size: 12px; font-weight: 600; }
+  .funnel-edit { display: flex; align-items: center; justify-content: center; height: 100%; }
+  .funnel-edit .edit-input { width: 110px; height: 34px; font-size: 15px; text-align: center; }
   .save-error { color: var(--critical); font-size: 12px; margin-top: 8px; }
 </style>
 
@@ -289,7 +294,7 @@
   // (función serverless api/mercado-colon.js; el token queda en Vercel, nunca en el navegador).
   // Cada campaña de Meta va al grupo cuyo nombre contiene: locatario, franquicia, organico o branding.
   // Locatarios y Franquicias tienen embudo: Leads (Meta) → Calificados → Interesados. Esas dos
-  // etapas se cargan con el lápiz del Detalle semanal y se guardan en /mercado-colon/embudo
+  // etapas se cargan acumuladas por campaña con el lápiz del embudo y se guardan en /mercado-colon/embudo
   // (api/mercado-colon-embudo.js, Upstash Redis).
   // Costos y conversiones se calculan acá.
   const DATA_URL = "/mercado-colon/data";
@@ -318,7 +323,7 @@
 
   let records = [];
   let embudoStore = null;   // { embudo: [...], log: [...] } o { error }
-  let editing = null;       // { campana, semana } de la fila que se está editando
+  let editing = null;       // campaña cuyo embudo se está editando
   let saveError = "";
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -418,7 +423,6 @@
     } else if (weekFullySelected) {
       const next = new Set(filterSemanas);
       semanas.forEach(s => next.delete(s));
-      if (next.size === 0) return;
       filterSemanas = next;
     } else {
       semanas.forEach(s => filterSemanas.add(s));
@@ -482,16 +486,19 @@
   // ---------- Dropdown filter widget ----------
   function ddSummary(kind) {
     if (kind === "campana") {
+      if (filterCampanas.size === 0) return "Ninguna";
       if (filterCampanas.size === campanas.length) return "Todas";
       return [...filterCampanas].map(c => CAMPAIGNS[c].short).join(", ");
     }
     if (kind === "mes") {
+      if (!meses.length) return "—";
       if (filterMeses.size === 0) return "Ninguno";
       if (filterMeses.size === meses.length) return "Todos";
       if (filterMeses.size === 1) return [...filterMeses][0];
       return `${filterMeses.size} meses`;
     }
     if (kind === "semana") {
+      if (!semanasSorted.length) return "—";
       if (filterSemanas.size === 0) return "Ninguna";
       if (filterSemanas.size === semanasSorted.length) return "Todas";
       const weeks = selectedCalWeeks();
@@ -519,7 +526,7 @@
       <div class="dropdown${openDropdown === "campana" ? " open" : ""}" data-dd="campana">
         <button class="dropdown-trigger" data-toggle="campana"><span class="dd-label">Campaña:</span> ${ddSummary("campana")} <span class="dd-caret">▾</span></button>
         <div class="dropdown-panel">
-          <div class="dd-all" data-selectall="campana">Seleccionar todas</div>
+          <div class="dd-actions"><div class="dd-all" data-selectall="campana">Seleccionar todas</div><div class="dd-all dd-clear" data-clearall="campana">Quitar selección</div></div>
           <div class="dd-divider"></div>
           ${campanaOptions}
         </div>
@@ -527,7 +534,7 @@
       <div class="dropdown${openDropdown === "mes" ? " open" : ""}" data-dd="mes">
         <button class="dropdown-trigger" data-toggle="mes"><span class="dd-label">Mes:</span> ${ddSummary("mes")} <span class="dd-caret">▾</span></button>
         <div class="dropdown-panel">
-          <div class="dd-all" data-selectall="mes">Seleccionar todos</div>
+          <div class="dd-actions"><div class="dd-all" data-selectall="mes">Seleccionar todos</div><div class="dd-all dd-clear" data-clearall="mes">Quitar selección</div></div>
           <div class="dd-divider"></div>
           ${mesOptions}
         </div>
@@ -537,7 +544,7 @@
         <div class="dropdown-panel cal-panel">
           ${openDropdown === "semana" ? renderCalendar() : ""}
           <div class="dd-divider"></div>
-          <div class="dd-all" data-selectall="semana">Seleccionar todas</div>
+          <div class="dd-actions"><div class="dd-all" data-selectall="semana">Seleccionar todas</div><div class="dd-all dd-clear" data-clearall="semana">Quitar selección</div></div>
         </div>
       </div>
     `;
@@ -565,7 +572,6 @@
       cb.addEventListener("click", (e) => e.stopPropagation());
       cb.addEventListener("change", () => {
         if (cb.checked) filterCampanas.add(cb.dataset.value); else filterCampanas.delete(cb.dataset.value);
-        if (filterCampanas.size === 0) filterCampanas.add(cb.dataset.value), cb.checked = true;
         refreshScope();
         renderAll();
       });
@@ -575,7 +581,6 @@
       cb.addEventListener("click", (e) => e.stopPropagation());
       cb.addEventListener("change", () => {
         if (cb.checked) filterMeses.add(cb.dataset.value); else filterMeses.delete(cb.dataset.value);
-        if (filterMeses.size === 0) filterMeses.add(cb.dataset.value), cb.checked = true;
         syncSemanasFromMeses();
         renderAll();
       });
@@ -592,6 +597,16 @@
         e.stopPropagation();
         const idx = calMonth.y * 12 + calMonth.m + Number(btn.dataset.calnav);
         calMonth = { y: Math.floor(idx / 12), m: idx % 12 };
+        renderAll();
+      });
+    });
+    el.querySelectorAll("[data-clearall]").forEach(link => {
+      link.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const kind = link.dataset.clearall;
+        if (kind === "campana") { filterCampanas = new Set(); refreshScope(); }
+        if (kind === "mes") { filterMeses = new Set(); syncSemanasFromMeses(); }
+        if (kind === "semana") { filterSemanas = new Set(); syncMesesFromSemanas(); }
         renderAll();
       });
     });
@@ -695,37 +710,26 @@
   }
 
   // ---------- Embudo: Leads → Calificados → Interesados ----------
-  const funnelKey = (campana, semana) => `${campana}|${semana}`;
-  function applyEmbudo() {
-    const map = new Map(((embudoStore && embudoStore.embudo) || []).map(e => [funnelKey(e.campana, e.semana), e]));
-    records.forEach(r => {
-      if (CAMPAIGNS[r.campana].tipo !== "leads") return;
-      const e = map.get(funnelKey(r.campana, r.semana)) || {};
-      r.calificados = e.calificados ?? null;
-      r.interesados = e.interesados ?? null;
-      r.cargadoPor = e.by || "";
-      r.cargadoEl = e.at || "";
-    });
-  }
+  // Calificados e interesados se cargan como un total acumulado por campaña (no por semana),
+  // así que el embudo compara contra los leads e inversión acumulados desde el inicio y no
+  // cambia con los filtros de Mes / Semana.
+  const embudoDe = c => ((embudoStore && embudoStore.embudo) || []).find(e => e.campana === c) || {};
 
-  // Calificados e interesados se cargan a mano: costos y conversiones de cada etapa se calculan
-  // solo con las semanas que tienen ese dato cargado, para no mezclar semanas vacías.
   function aggLeads(rows) {
     const inversion = sumBy(rows, "inversion"), leads = sumBy(rows, "leads");
-    const conCal = rows.filter(r => r.calificados != null);
-    const conInt = rows.filter(r => r.interesados != null);
-    const calificados = conCal.length ? sumBy(conCal, "calificados") : null;
-    const interesados = conInt.length ? sumBy(conInt, "interesados") : null;
-    const invCal = sumBy(conCal, "inversion"), leadsCal = sumBy(conCal, "leads");
-    const invInt = sumBy(conInt, "inversion"), calInt = sumBy(conInt.filter(r => r.calificados != null), "calificados");
+    return { inversion, leads, cpl: leads ? inversion / leads : null };
+  }
+
+  function funnelTotals(c) {
+    const a = aggLeads(records.filter(r => r.campana === c));
+    const e = embudoDe(c);
+    const calificados = e.calificados ?? null, interesados = e.interesados ?? null;
     return {
-      inversion, leads, calificados, interesados,
-      cpl: leads ? inversion / leads : null,
-      cpCal: calificados ? invCal / calificados : null,
-      cpInt: interesados ? invInt / interesados : null,
-      convCal: calificados != null && leadsCal ? (calificados / leadsCal) * 100 : null,
-      convInt: interesados != null && calInt ? (interesados / calInt) * 100 : null,
-      semanasCal: conCal.length, semanasInt: conInt.length, semanas: rows.length
+      ...a, calificados, interesados, by: e.by || "", at: e.at || "",
+      cpCal: calificados ? a.inversion / calificados : null,
+      cpInt: interesados ? a.inversion / interesados : null,
+      convCal: calificados != null && a.leads ? (calificados / a.leads) * 100 : null,
+      convInt: interesados != null && calificados ? (interesados / calificados) * 100 : null
     };
   }
 
@@ -783,11 +787,11 @@
       const head = `
         <div class="campaign-head"><h2>${cfg.label}</h2><span class="campaign-tag camp">${cfg.tag}</span></div>`;
       const inner = cfg.tipo === "leads" ? `
-        <p class="campaign-desc">Los leads vienen de Meta Ads. Leads calificados e interesados los carga el equipo con el lápiz ✎ de cada semana en el Detalle semanal. Cada etapa muestra su conversión respecto de la anterior y su costo (inversión ÷ cantidad).</p>
-        ${sec("Embudo", "", `<div class="chart-card" id="funnel-${k}"></div>`)}
+        <p class="campaign-desc">Los leads vienen de Meta Ads. Leads calificados e interesados los carga el equipo como total acumulado con el botón ✎ Editar del embudo. Cada etapa muestra su conversión respecto de la anterior y su costo (inversión ÷ cantidad).</p>
+        ${sec("Embudo acumulado", "Desde el inicio de la campaña · no cambia con los filtros de Mes y Semana", `<div class="chart-card" id="funnel-${k}"></div>`)}
         ${sec("Comparativo vs período anterior", "", `<div class="chart-card"><div class="compare-grid" id="compare-${k}"></div></div>`)}
         ${sec("Evolución semanal", "Leads por semana de calendario (lunes a domingo) · a la derecha, inversión y CPL de esa semana", `<div class="chart-card" id="weekly-${k}"></div>`)}
-        ${sec("Detalle semanal", null, `<div class="chart-card table-scroll"><table class="lead-table" id="table-${k}"></table><div class="empty-note" id="tableNote-${k}"></div></div>`)}`
+        ${sec("Detalle semanal", null, `<div class="chart-card table-scroll"><table id="table-${k}"></table><div class="empty-note" id="tableNote-${k}"></div></div>`)}`
       : `
         <p class="campaign-desc">Cada objetivo mide un resultado distinto, por eso se reporta por separado y los resultados no se suman entre sí.</p>
         ${sec("Resultados por objetivo", "", `<div id="explain-${k}"></div><div id="objCards-${k}"></div>`)}
@@ -804,34 +808,45 @@
   }
 
   // ---------- Renderers: Locatarios / Franquicias ----------
-  function renderFunnel(c, rows) {
-    const k = CAMPAIGNS[c].key, a = aggLeads(rows);
+  const canEdit = () => embudoStore && !embudoStore.error;
+
+  function renderFunnel(c) {
+    const k = CAMPAIGNS[c].key, a = funnelTotals(c);
     const el = document.getElementById(`funnel-${k}`);
-    const note = el.closest("section").querySelector(".section-note");
-    if (!rows.length) { el.innerHTML = `<div class="empty-card">Sin datos para el período.</div>`; note.textContent = ""; return; }
+    const isEd = editing === c;
     const max = Math.max(a.leads, a.calificados || 0, a.interesados || 0, 1);
-    const stage = (name, val, costLabel, cost) => `
+    const input = (f, v) => `<input class="edit-input" type="number" min="0" step="1" inputmode="numeric" data-field="${f}" value="${v ?? ""}" aria-label="${f}">`;
+    const stage = (name, val, costLabel, cost, field) => `
       <div class="funnel-stage">
         <div class="funnel-name">${name}</div>
-        <div class="funnel-track">${val == null
-          ? `<div class="funnel-bar empty">Sin cargar</div>`
-          : `<div class="funnel-bar" style="width:${Math.max((val / max) * 100, 8)}%">${fmtInt(val)}</div>`}</div>
+        <div class="funnel-track">${isEd && field
+          ? `<div class="funnel-edit">${input(field, val)}</div>`
+          : val == null
+            ? `<div class="funnel-bar empty">Sin cargar</div>`
+            : `<div class="funnel-bar" style="width:${Math.max((val / max) * 100, 8)}%">${fmtInt(val)}</div>`}</div>
         <div class="funnel-meta"><strong>${fmtMoney(cost)}</strong><span>${costLabel}</span></div>
       </div>`;
     const conv = (pct, from) => `<div class="funnel-conv">↓ <b>${fmtPct(pct)}</b> de los ${from}</div>`;
+    let pie;
+    if (isEd) {
+      pie = `<div class="funnel-foot"><span>Cargá el total acumulado hasta hoy (no lo de la semana). Vacío = borrar.</span>
+        <div class="edit-actions"><button class="edit-btn save" data-save="${c}">Guardar</button><button class="edit-btn" data-cancel="1" title="Cancelar">✕</button></div></div>`;
+    } else {
+      const last = a.by ? `Última carga: ${esc(a.by)} · ${esc(new Date(a.at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" }))}` : "Calificados e interesados todavía no están cargados.";
+      pie = `<div class="funnel-foot"><span>${last}</span>
+        <button class="edit-btn edit-wide" data-edit="${c}" ${canEdit() ? "" : "disabled"} title="${canEdit() ? "Editar calificados e interesados acumulados" : "No se pueden editar ahora"}">✎ Editar</button></div>`;
+    }
+    let aviso = "";
+    if (embudoStore && embudoStore.error) aviso = /Falta conectar/.test(embudoStore.error)
+      ? "Para editar calificados e interesados falta conectar la base de datos (Upstash Redis) a este reporte en Vercel."
+      : `No se pudieron leer los calificados e interesados cargados (${embudoStore.error}). Recargá la página antes de editar.`;
     el.innerHTML = `<div class="funnel">
       ${stage("Leads", a.leads, "costo por lead", a.cpl)}
       ${conv(a.convCal, "leads")}
-      ${stage("Calificados", a.calificados, "costo por calificado", a.cpCal)}
+      ${stage("Calificados", a.calificados, "costo por calificado", a.cpCal, "calificados")}
       ${conv(a.convInt, "calificados")}
-      ${stage("Interesados", a.interesados, "costo por interesado", a.cpInt)}
-    </div>`;
-    const faltan = a.semanas - Math.min(a.semanasCal, a.semanasInt);
-    note.textContent = a.semanasCal === 0 && a.semanasInt === 0
-      ? "Calificados e interesados todavía no están cargados para este período: cargalos con el lápiz ✎ en el Detalle semanal."
-      : faltan > 0
-        ? `Calificados cargados en ${a.semanasCal} de ${a.semanas} semanas e interesados en ${a.semanasInt}. Conversiones y costos de cada etapa usan solo las semanas cargadas.`
-        : "Totales del período seleccionado.";
+      ${stage("Interesados", a.interesados, "costo por interesado", a.cpInt, "interesados")}
+    </div>${pie}${aviso ? `<div class="empty-note">${esc(aviso)}</div>` : ""}${saveError && isEd ? `<div class="save-error">${esc(saveError)}</div>` : ""}`;
   }
 
   function renderLeadsCompare(c) {
@@ -844,11 +859,7 @@
     const defs = [
       { key: "inversion", label: "Inversión", fmt: fmtMoney, neutral: true },
       { key: "leads", label: "Leads", fmt: fmtInt },
-      { key: "cpl", label: "Costo por lead", fmt: fmtMoney, lowerIsBetter: true },
-      { key: "calificados", label: "Calificados", fmt: fmtInt },
-      { key: "cpCal", label: "Costo por calificado", fmt: fmtMoney, lowerIsBetter: true },
-      { key: "interesados", label: "Interesados", fmt: fmtInt },
-      { key: "cpInt", label: "Costo por interesado", fmt: fmtMoney, lowerIsBetter: true }
+      { key: "cpl", label: "Costo por lead", fmt: fmtMoney, lowerIsBetter: true }
     ];
     grid.innerHTML = defs.map(m => `
       <div class="compare-tile">
@@ -874,45 +885,20 @@
       </div>`).join("");
   }
 
-  const canEdit = () => embudoStore && !embudoStore.error;
-
   function renderLeadsTable(c, rows) {
     const k = CAMPAIGNS[c].key;
     const sorted = [...rows].sort((a, b) => parseSemanaStart(a.semana) - parseSemanaStart(b.semana));
-    const head = `<thead><tr><th>Semana</th><th>Inversión</th><th>Leads</th><th>CPL</th><th>Calificados</th><th>Costo x calif.</th><th>Interesados</th><th>Costo x interes.</th><th></th></tr></thead>`;
-    const pct = (a, b, de) => (a != null && b ? `<span class="cell-muted">${fmtPct((a / b) * 100)} de ${de}</span>` : "");
-    const div = (inv, n) => fmtMoney(n ? inv / n : null);
-    const body = sorted.map(r => {
-      const isEd = editing && editing.campana === c && editing.semana === r.semana;
-      const sem = esc(r.semana);
-      const who = r.cargadoPor ? `<span class="loaded-by" title="${esc(new Date(r.cargadoEl).toLocaleString("es-AR"))}">${esc(r.cargadoPor)}</span>` : "";
-      const calCell = isEd ? `<input class="edit-input" type="number" min="0" step="1" inputmode="numeric" data-field="calificados" value="${r.calificados ?? ""}" aria-label="Calificados">` : `${fmtInt(r.calificados)}<br>${pct(r.calificados, r.leads, "leads")}`;
-      const intCell = isEd ? `<input class="edit-input" type="number" min="0" step="1" inputmode="numeric" data-field="interesados" value="${r.interesados ?? ""}" aria-label="Interesados">` : `${fmtInt(r.interesados)}<br>${pct(r.interesados, r.calificados, "calif.")}`;
-      const actions = isEd
-        ? `<div class="edit-actions"><button class="edit-btn save" data-save="${c}" data-semana="${sem}">Guardar</button><button class="edit-btn" data-cancel="1" title="Cancelar">✕</button></div>`
-        : `<button class="edit-btn" data-edit="${c}" data-semana="${sem}" title="${canEdit() ? "Editar calificados e interesados" : "No se pueden editar ahora (ver nota abajo)"}" ${canEdit() ? "" : "disabled"}>✎</button>${who}`;
-      return `<tr class="${isEd ? "editing" : ""}">
-        <td>${sem}<br><span class="cell-muted">${esc(r.mes)}</span></td>
+    const head = `<thead><tr><th>Semana</th><th>Inversión</th><th>Leads</th><th>CPL</th></tr></thead>`;
+    const body = sorted.map(r => `<tr>
+        <td>${esc(r.semana)}<br><span class="cell-muted">${esc(r.mes)}</span></td>
         <td>${fmtMoney(r.inversion)}</td>
         <td>${fmtInt(r.leads)}</td>
-        <td>${div(r.inversion, r.leads)}</td>
-        <td>${calCell}</td>
-        <td>${div(r.inversion, r.calificados)}</td>
-        <td>${intCell}</td>
-        <td>${div(r.inversion, r.interesados)}</td>
-        <td>${actions}</td>
-      </tr>`;
-    }).join("");
+        <td>${fmtMoney(r.leads ? r.inversion / r.leads : null)}</td>
+      </tr>`).join("");
     const t = aggLeads(sorted);
-    const b = s => `<td style="font-weight:700">${s}</td>`;
-    const foot = sorted.length > 1 ? `<tr>${b("Total")}${b(fmtMoney(t.inversion))}${b(fmtInt(t.leads))}${b(fmtMoney(t.cpl))}${b(`${fmtInt(t.calificados)}${t.convCal != null ? `<br><span class="cell-muted">${fmtPct(t.convCal)} de leads</span>` : ""}`)}${b(fmtMoney(t.cpCal))}${b(`${fmtInt(t.interesados)}${t.convInt != null ? `<br><span class="cell-muted">${fmtPct(t.convInt)} de calif.</span>` : ""}`)}${b(fmtMoney(t.cpInt))}<td></td></tr>` : "";
-    document.getElementById(`table-${k}`).innerHTML = head + "<tbody>" + (body || `<tr><td colspan="9" class="cell-muted">Sin datos cargados.</td></tr>`) + foot + "</tbody>";
-    const noteEl = document.getElementById(`tableNote-${k}`);
-    let note = "Leads: Meta Ads (la semana en curso se actualiza durante el día). Calificados e interesados: tocá ✎ en la semana para cargarlos o corregirlos. Debajo de cada etapa, su conversión respecto de la anterior.";
-    if (embudoStore && embudoStore.error) note = /Falta conectar/.test(embudoStore.error)
-      ? "Para editar calificados e interesados falta conectar la base de datos (Upstash Redis) a este reporte en Vercel."
-      : `No se pudieron leer los calificados e interesados cargados (${embudoStore.error}). Recargá la página antes de editar.`;
-    noteEl.innerHTML = esc(note) + (saveError && editing && editing.campana === c ? `<div class="save-error">${esc(saveError)}</div>` : "");
+    const foot = sorted.length > 1 ? `<tr><td style="font-weight:700">Total</td><td style="font-weight:700">${fmtMoney(t.inversion)}</td><td style="font-weight:700">${fmtInt(t.leads)}</td><td style="font-weight:700">${fmtMoney(t.cpl)}</td></tr>` : "";
+    document.getElementById(`table-${k}`).innerHTML = head + "<tbody>" + (body || `<tr><td colspan="4" class="cell-muted">Sin datos cargados.</td></tr>`) + foot + "</tbody>";
+    document.getElementById(`tableNote-${k}`).textContent = "La semana en curso se actualiza durante el día (Meta puede demorar unas horas en consolidar).";
   }
 
   function attachEditHandlers() {
@@ -921,21 +907,21 @@
       const btn = e.target.closest("button");
       if (!btn) return;
       if (btn.dataset.edit) {
-        editing = { campana: btn.dataset.edit, semana: btn.dataset.semana };
+        editing = btn.dataset.edit;
         saveError = "";
         renderAll();
-        const input = root.querySelector("tr.editing .edit-input");
+        const input = root.querySelector(`#funnel-${CAMPAIGNS[editing].key} .edit-input`);
         if (input) input.focus();
       } else if (btn.dataset.cancel) {
         editing = null; saveError = "";
         renderAll();
       } else if (btn.dataset.save) {
-        await saveEdit(btn.closest("tr"));
+        await saveEdit(btn.dataset.save);
       }
     });
     root.addEventListener("keydown", (e) => {
       if (!e.target.classList.contains("edit-input")) return;
-      if (e.key === "Enter") { e.preventDefault(); saveEdit(e.target.closest("tr")); }
+      if (e.key === "Enter") { e.preventDefault(); saveEdit(editing); }
       if (e.key === "Escape") { editing = null; saveError = ""; renderAll(); }
     });
   }
@@ -944,39 +930,39 @@
     let name = "";
     try { name = localStorage.getItem("mc-carga-nombre") || ""; } catch (_) {}
     if (!name) {
-      name = (window.prompt("¿Quién carga los datos? (queda registrado junto a la semana)") || "").trim();
+      name = (window.prompt("¿Quién carga los datos? (queda registrado junto al embudo)") || "").trim();
       if (name) { try { localStorage.setItem("mc-carga-nombre", name); } catch (_) {} }
     }
     return name;
   }
 
   let saving = false;
-  async function saveEdit(tr) {
-    if (!editing || !tr || saving) return;
+  async function saveEdit(c) {
+    if (!c || editing !== c || saving) return;
+    const box = document.getElementById(`funnel-${CAMPAIGNS[c].key}`);
     const read = f => {
-      const raw = tr.querySelector(`[data-field="${f}"]`).value.trim();
+      const raw = box.querySelector(`[data-field="${f}"]`).value.trim();
       if (raw === "") return null;
       const n = Number(raw);
       return Number.isInteger(n) && n >= 0 ? n : NaN;
     };
     const calificados = read("calificados"), interesados = read("interesados");
     if (Number.isNaN(calificados) || Number.isNaN(interesados)) { saveError = "Usá números enteros, sin puntos ni decimales (o dejalo vacío para borrar)."; renderAll(); return; }
-    const row = records.find(r => r.campana === editing.campana && r.semana === editing.semana);
-    if (row && calificados != null && calificados > row.leads && !confirm(`Cargaste ${calificados} calificados y la semana tiene ${row.leads} leads. ¿Guardar igual?`)) return;
+    const leads = aggLeads(records.filter(r => r.campana === c)).leads;
+    if (calificados != null && calificados > leads && !confirm(`Cargaste ${calificados} calificados y la campaña tiene ${leads} leads acumulados. ¿Guardar igual?`)) return;
     if (calificados != null && interesados != null && interesados > calificados && !confirm(`Hay más interesados (${interesados}) que calificados (${calificados}). ¿Guardar igual?`)) return;
     const by = askName();
     if (!by) { saveError = "Falta indicar quién carga los datos."; renderAll(); return; }
     saving = true;
-    tr.querySelectorAll("button, input").forEach(x => { x.disabled = true; });
+    box.querySelectorAll("button, input").forEach(x => { x.disabled = true; });
     try {
       const res = await fetch(EMBUDO_URL, {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ by, filas: [{ campana: editing.campana, semana: editing.semana, calificados, interesados }] })
+        body: JSON.stringify({ by, filas: [{ campana: c, calificados, interesados }] })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       embudoStore = body;
-      applyEmbudo();
       editing = null; saveError = "";
     } catch (err) {
       saveError = `No se pudo guardar: ${err.message}`;
@@ -1054,7 +1040,7 @@
           <td>${i.semanas.size}</td>
           <td>${fmtMoney(i.inversion)}</td>
           <td>${invTotal ? fmtPct((i.inversion / invTotal) * 100) : "—"}</td>
-          <td>${fmtInt(i.resultado)}</td>
+          <td>${fmtInt(i.resultado)}<br><span class="cell-muted">${esc(resultInfo(g.objetivo).unidad)}</span></td>
           <td style="font-weight:600">${fmtMoney(i.costo)}</td>
         </tr>`).join("");
     }).join("");
@@ -1079,6 +1065,14 @@
 
   function renderAll() {
     renderFilters();
+    // Con "Quitar selección" un filtro puede quedar vacío: se avisa en vez de mostrar todo en cero.
+    const vacio = filterCampanas.size === 0 ? "No hay ninguna campaña seleccionada." : filterSemanas.size === 0 ? "No hay ningún mes ni semana seleccionados." : "";
+    if (vacio) {
+      document.getElementById("statGrid").innerHTML = `<div class="empty-selection">${vacio} Elegí al menos una opción en los filtros de arriba.</div>`;
+      document.getElementById("investSplit").closest("section").style.display = "none";
+      CAMPAIGN_ORDER.forEach(c => { document.getElementById(`block-${CAMPAIGNS[c].key}`).style.display = "none"; });
+      return;
+    }
     const filtered = getFiltered();
     renderStats(filtered);
     renderInvestSplit(filtered);
@@ -1095,7 +1089,7 @@
       if (!hasAny) return;
       const rows = filtered.filter(r => r.campana === c);
       if (cfg.tipo === "leads") {
-        renderFunnel(c, rows);
+        renderFunnel(c);
         renderLeadsCompare(c);
         renderLeadsWeekly(c, rows);
         renderLeadsTable(c, rows);
@@ -1128,7 +1122,6 @@
     const data = ads.value;
     embudoStore = emb.status === "fulfilled" ? emb.value : { embudo: [], log: [], error: emb.reason.message };
     records = CAMPAIGN_ORDER.flatMap(c => data[CAMPAIGNS[c].key] || []);
-    applyEmbudo();
 
     if (!records.length) {
       banner.textContent = "Todavía no hay inversión registrada en Meta Ads para estas campañas.";

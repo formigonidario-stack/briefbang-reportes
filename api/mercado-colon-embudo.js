@@ -1,17 +1,18 @@
-// Embudo de Locatarios y Franquicias de Mercado Colón: Leads calificados e Interesados por
-// semana. Meta no los tiene, así que se cargan desde el propio reporte (lápiz en "Detalle
-// semanal") y se guardan en Upstash Redis (la misma base que usa el reporte de IUCBC).
+// Embudo de Locatarios y Franquicias de Mercado Colón: Leads calificados e Interesados como
+// total ACUMULADO por campaña (no por semana). Meta no los tiene, así que se cargan desde el
+// propio reporte (botón ✎ Editar del embudo) y se guardan en Upstash Redis (la misma base que
+// usa el reporte de IUCBC).
 // Variables de entorno (las agrega la integración de Upstash en Vercel):
 //   KV_REST_API_URL / UPSTASH_REDIS_REST_URL
 //   KV_REST_API_TOKEN / UPSTASH_REDIS_REST_TOKEN
 //
 // Redis:
-//   mercado-colon:embudo  campo "Campaña|DD-MM-YYYY al DD-MM-YYYY" (la semana tal como la
-//                         devuelve api/mercado-colon.js) → JSON { calificados, interesados, by, at }
+//   mercado-colon:embudo  campo "Campaña" → JSON { calificados, interesados, by, at }
+//                         (campos viejos "Campaña|semana" de la primera versión se ignoran)
 //   mercado-colon:log     últimos cambios (quién, cuándo, qué)
 //
-// GET  → { embudo: [{ campana, semana, calificados, interesados, by, at }], log: [...] }
-// POST → body { by, filas: [{ campana, semana, calificados, interesados }] }; null borra el dato.
+// GET  → { embudo: [{ campana, calificados, interesados, by, at }], log: [...] }
+// POST → body { by, filas: [{ campana, calificados, interesados }] }; null borra el dato.
 
 const CAMPANAS = ["Locatarios", "Franquicias"];
 const FIELDS = ["calificados", "interesados"];
@@ -41,7 +42,6 @@ async function redis(commands) {
   return body.map(r => r.result);
 }
 
-const isSemana = s => /^\d{2}-\d{2}-\d{4} al \d{2}-\d{2}-\d{4}$/.test(s || "");
 function toCount(v) {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
@@ -54,8 +54,8 @@ async function readAll() {
   const [hash, log] = await redis([["HGETALL", HASH], ["LRANGE", LOG, "0", "49"]]);
   const embudo = [];
   for (let i = 0; i < (hash || []).length; i += 2) {
-    const [campana, semana] = hash[i].split("|");
-    embudo.push({ campana, semana, ...parse(hash[i + 1]) });
+    if (!CAMPANAS.includes(hash[i])) continue;
+    embudo.push({ campana: hash[i], ...parse(hash[i + 1]) });
   }
   return { embudo, log: (log || []).map(parse) };
 }
@@ -65,18 +65,18 @@ async function save(body) {
   if (!by) throw new Error("Falta indicar quién carga los datos.");
   const filas = body.filas || [];
   if (!filas.length) throw new Error("No hay cambios para guardar.");
-  if (filas.length > 200) throw new Error("Demasiados cambios juntos.");
+  if (filas.length > CAMPANAS.length) throw new Error("Demasiados cambios juntos.");
   const at = new Date().toISOString();
   const commands = [];
   const detalle = [];
   for (const r of filas) {
-    if (!CAMPANAS.includes(r.campana) || !isSemana(r.semana)) throw new Error(`Fila inválida: ${r.campana} ${r.semana}`);
+    if (!CAMPANAS.includes(r.campana)) throw new Error(`Campaña inválida: ${r.campana}`);
     const vals = {};
     for (const f of FIELDS) vals[f] = toCount(r[f]);
-    const key = `${r.campana}|${r.semana}`;
+    const key = r.campana;
     if (FIELDS.every(f => vals[f] == null)) commands.push(["HDEL", HASH, key]);
     else commands.push(["HSET", HASH, key, JSON.stringify({ ...vals, by, at })]);
-    detalle.push(`${r.campana} ${r.semana}: calificados ${vals.calificados ?? "—"}, interesados ${vals.interesados ?? "—"}`);
+    detalle.push(`${r.campana} acumulado: calificados ${vals.calificados ?? "—"}, interesados ${vals.interesados ?? "—"}`);
   }
   commands.push(["LPUSH", LOG, JSON.stringify({ at, by, cambios: detalle.length, detalle: detalle.slice(0, 20).join("; ") })]);
   commands.push(["LTRIM", LOG, "0", String(LOG_MAX - 1)]);
