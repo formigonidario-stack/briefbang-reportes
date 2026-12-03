@@ -9,6 +9,10 @@
       "destination": "/api/mercado-colon-embudo"
     },
     {
+      "source": "/mercado-colon/leads",
+      "destination": "/api/mercado-colon-leads"
+    },
+    {
       "source": "/iucbc/data",
       "destination": "/api/iucbc"
     },

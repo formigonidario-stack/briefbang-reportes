@@ -262,6 +262,55 @@
   .funnel-edit { display: flex; align-items: center; justify-content: center; height: 100%; }
   .funnel-edit .edit-input { width: 110px; height: 34px; font-size: 15px; text-align: center; }
   .save-error { color: var(--critical); font-size: 12px; margin-top: 8px; }
+
+  /* Pestañas del reporte */
+  .view-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .view-tabs button { border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-muted); padding: 10px 2px; cursor: pointer; }
+  .view-tabs button:hover { color: var(--text-secondary); }
+  .view-tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--primary); }
+
+  /* Pestaña Leads */
+  .leads-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+  .seg { display: flex; gap: 4px; background: var(--grid); padding: 4px; border-radius: 9px; }
+  .seg button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 2px rgba(1,51,52,0.12); }
+  .seg button .seg-n { font-weight: 500; color: var(--text-muted); margin-left: 4px; }
+  .leads-input { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13px; }
+  .leads-input:focus { outline: none; border-color: var(--primary); }
+  .leads-search { flex: 1; min-width: 200px; }
+  .leads-date { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .leads-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 8px 12px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .leads-btn:hover { border-color: var(--primary); }
+  .leads-btn:disabled { opacity: 0.4; cursor: default; }
+  .leads-msg { font-size: 13px; color: var(--text-muted); padding: 14px 0; }
+  .leads-msg.error { color: var(--critical); }
+  .answers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .answers-card .bar-label { width: 150px; white-space: normal; line-height: 1.25; }
+  .answers-card .bar-value { width: 70px; }
+  .answers-card .bar-fill { background: var(--c); }
+  .answers-card .bar-row { cursor: pointer; border-radius: 6px; }
+  .answers-card .bar-row:hover .bar-label, .answers-card .bar-row.active .bar-label { color: var(--text-primary); font-weight: 600; }
+  .answers-card .bar-row.dim { opacity: 0.4; }
+  .answers-q { font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--text-primary); padding: 5px 10px; border-radius: 20px; }
+  .chip button { border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; color: var(--text-muted); padding: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .leads-table td, .leads-table th { text-align: left !important; vertical-align: top; }
+  .leads-table td { font-variant-numeric: normal; }
+  .leads-table td.wrap { min-width: 160px; max-width: 260px; white-space: pre-line; font-weight: 400; }
+  .leads-table td.nowrap { white-space: nowrap; }
+  .leads-table a { color: var(--text-primary); text-decoration: none; border-bottom: 1px dotted var(--text-muted); }
+  .leads-table a:hover { color: var(--primary); border-bottom-color: var(--primary); }
+  .leads-table tbody tr.new td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+  .plat { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 20px; background: var(--grid); color: var(--text-secondary); }
+  .leads-count { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+  .list-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 640px) {
+    .answers-grid { grid-template-columns: 1fr; }
+    .answers-card .bar-label { width: 120px; }
+    .leads-search { flex-basis: 100%; min-width: 0; }
+    .seg { flex: 1; } .seg button { flex: 1; }
+  }
 </style>
 
 <div class="viz-root">
@@ -275,6 +324,41 @@
       </div>
     </div>
 
+    <div class="view-tabs" role="tablist" aria-label="Secciones del reporte">
+      <button type="button" role="tab" id="tab-resultados" data-view="resultados" aria-controls="view-resultados" aria-selected="true">Resultados</button>
+      <button type="button" role="tab" id="tab-leads" data-view="leads" aria-controls="view-leads" aria-selected="false">Leads</button>
+    </div>
+
+    <div id="view-leads" role="tabpanel" aria-labelledby="tab-leads" hidden>
+      <div class="section-title">Leads de los formularios</div>
+      <div class="section-note">Cada persona que completó el formulario de Meta en las campañas Locatarios y Franquicias, tal como llega al Sheet de cada campaña. Los más nuevos arriba.<span id="leadsUpdated"></span></div>
+      <div class="leads-bar">
+        <div class="seg" id="leadsCamp" role="group" aria-label="Campaña"></div>
+        <input type="search" class="leads-input leads-search" id="leadsQ" placeholder="Buscar por nombre, mail, teléfono o respuesta" aria-label="Buscar" />
+        <label class="leads-date">Desde <input type="date" class="leads-input" id="leadsDesde" /></label>
+        <label class="leads-date">Hasta <input type="date" class="leads-input" id="leadsHasta" /></label>
+        <button type="button" class="leads-btn" id="leadsReload" title="Volver a leer el Sheet">↻ Actualizar</button>
+      </div>
+      <div id="leadsMsg" class="leads-msg">Cargando leads…</div>
+      <div id="leadsContent" hidden>
+        <div class="stat-grid" id="leadsStats"></div>
+        <section id="leadsAnswersSec">
+          <div class="section-title">Qué respondieron</div>
+          <div class="section-note">Respuestas a las preguntas de opción fija del formulario. Tocá una barra para ver solo esos leads.</div>
+          <div class="answers-grid" id="leadsAnswers"></div>
+        </section>
+        <section>
+          <div class="list-head">
+            <div><div class="section-title">Listado de leads</div><div class="leads-count" id="leadsCount"></div></div>
+            <button type="button" class="leads-btn" id="leadsCsv" title="Descargar los leads filtrados (se abre en Excel)">⬇ Descargar CSV</button>
+          </div>
+          <div class="chips" id="leadsChips"></div>
+          <div class="chart-card table-scroll"><table class="leads-table" id="leadsTable"></table></div>
+        </section>
+      </div>
+    </div>
+
+    <div id="view-resultados" role="tabpanel" aria-labelledby="tab-resultados">
     <div class="filters-row" id="filtersRow"></div>
 
     <div class="stat-grid" id="statGrid"></div>
@@ -286,6 +370,7 @@
     </section>
 
     <div id="blocks"></div>
+    </div>
   </div>
 </div>
 
@@ -1102,8 +1187,224 @@
     });
   }
 
+  // ---------- Pestaña Leads ----------
+  // Filas de los formularios de Meta que llegan a un Google Sheet por campaña, leídas en
+  // /mercado-colon/leads (api/mercado-colon-leads.js). Se cargan recién al abrir la pestaña.
+  const LEADS_URL = "/mercado-colon/leads";
+  const TZ_AR = "America/Argentina/Buenos_Aires";
+  let leadsData = null;          // respuesta de la API
+  let leadsLoading = null;       // promesa en curso
+  let leadsCamp = "Locatarios";
+  let leadsAnswerFilter = null;  // { pregunta, respuesta } elegido tocando una barra
+
+  const dayAR = iso => iso ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ_AR }).format(new Date(iso)) : "";
+  const fmtFechaAR = iso => iso ? new Date(iso).toLocaleString("es-AR", { timeZone: TZ_AR, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  function haceCuanto(iso) {
+    if (!iso) return "—";
+    const min = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (min < 60) return `hace ${Math.max(min, 1)} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `hace ${h} h`;
+    const d = Math.round(h / 24);
+    return `hace ${d} día${d === 1 ? "" : "s"}`;
+  }
+  // WhatsApp de Argentina necesita el 9 después del 54 para abrir el chat.
+  function waLink(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (!d) return "";
+    if (d.startsWith("54") && d[2] !== "9") d = "549" + d.slice(2);
+    return `https://wa.me/${d}`;
+  }
+  const leadsBlock = () => (leadsData && leadsData[CAMPAIGNS[leadsCamp].key]) || { leads: [], preguntas: [] };
+
+  async function loadLeads(force) {
+    if (leadsLoading && !force) return leadsLoading;
+    const msg = document.getElementById("leadsMsg");
+    msg.className = "leads-msg"; msg.textContent = "Cargando leads…"; msg.hidden = false;
+    document.getElementById("leadsReload").disabled = true;
+    leadsLoading = fetch(LEADS_URL, { cache: "no-store", credentials: "same-origin" })
+      .then(async r => {
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
+        leadsData = b;
+        const t = new Date(b.updatedAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: TZ_AR });
+        document.getElementById("leadsUpdated").textContent = ` Leído el ${t}`;
+        renderLeads();
+      })
+      .catch(err => {
+        console.error(err);
+        leadsLoading = null;
+        msg.className = "leads-msg error";
+        msg.textContent = "No se pudieron leer los Sheets de leads. Probá con ↻ Actualizar en un rato.";
+        document.getElementById("leadsContent").hidden = true;
+      })
+      .finally(() => { document.getElementById("leadsReload").disabled = false; });
+    return leadsLoading;
+  }
+
+  function filteredLeads() {
+    const { leads } = leadsBlock();
+    const q = document.getElementById("leadsQ").value.trim().toLowerCase();
+    const desde = document.getElementById("leadsDesde").value;
+    const hasta = document.getElementById("leadsHasta").value;
+    return leads.filter(l => {
+      const d = dayAR(l.fecha);
+      if (desde && d < desde) return false;
+      if (hasta && d > hasta) return false;
+      if (leadsAnswerFilter && (l.respuestas[leadsAnswerFilter.pregunta] || "Sin respuesta") !== leadsAnswerFilter.respuesta) return false;
+      if (q) {
+        const hay = [l.nombre, l.email, l.telefono, l.anuncio, ...Object.values(l.respuestas)].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderLeadsSeg() {
+    document.getElementById("leadsCamp").innerHTML = LEADS_CAMPAIGNS.map(c => {
+      const n = leadsData ? (leadsData[CAMPAIGNS[c].key] || { leads: [] }).leads.length : null;
+      return `<button type="button" data-leadscamp="${c}" aria-pressed="${c === leadsCamp}">${CAMPAIGNS[c].short}${n == null ? "" : `<span class="seg-n">${n}</span>`}</button>`;
+    }).join("");
+  }
+
+  function renderLeads() {
+    renderLeadsSeg();
+    if (!leadsData) return;
+    const view = document.getElementById("view-leads");
+    view.style.setProperty("--c", CAMPAIGNS[leadsCamp].color);
+    const block = leadsBlock();
+    const msg = document.getElementById("leadsMsg");
+    const content = document.getElementById("leadsContent");
+    if (block.error) {
+      msg.className = "leads-msg error"; msg.textContent = block.error; msg.hidden = false; content.hidden = true;
+      return;
+    }
+    if (!block.leads.length) {
+      msg.className = "leads-msg"; msg.textContent = "Todavía no llegó ningún lead de esta campaña."; msg.hidden = false; content.hidden = true;
+      return;
+    }
+    msg.hidden = true; content.hidden = false;
+    const rows = filteredLeads();
+    const { preguntas } = block;
+
+    // Totales
+    const hoy = dayAR(new Date().toISOString());
+    const hace7 = dayAR(new Date(Date.now() - 6 * 86400000).toISOString());
+    const ult7 = block.leads.filter(l => dayAR(l.fecha) >= hace7 && dayAR(l.fecha) <= hoy).length;
+    const ig = rows.filter(l => l.plataforma === "Instagram").length;
+    const fb = rows.filter(l => l.plataforma === "Facebook").length;
+    const ultimo = block.leads[0];
+    const tile = (label, value, sub) => `<div class="stat-tile"><div class="stat-label">${label}</div><div class="stat-value">${value}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ""}</div>`;
+    const filtrando = rows.length !== block.leads.length;
+    document.getElementById("leadsStats").innerHTML =
+      tile(filtrando ? "Leads (con filtros)" : "Leads totales", fmtInt(rows.length), filtrando ? `de ${fmtInt(block.leads.length)} en total` : "desde el inicio de la campaña") +
+      tile("Últimos 7 días", fmtInt(ult7), "sin contar los filtros") +
+      tile("Instagram / Facebook", `${fmtInt(ig)} / ${fmtInt(fb)}`, rows.length ? `${fmtPct((ig / rows.length) * 100)} desde Instagram` : "") +
+      tile("Último lead", haceCuanto(ultimo.fecha), esc(fmtFechaAR(ultimo.fecha)));
+
+    // Respuestas de opción fija (sobre los leads filtrados, sin el filtro de la propia barra)
+    const opc = preguntas.filter(p => p.opciones);
+    document.getElementById("leadsAnswersSec").style.display = opc.length ? "" : "none";
+    const sinBarra = leadsAnswerFilter ? (() => { const f = leadsAnswerFilter; leadsAnswerFilter = null; const r = filteredLeads(); leadsAnswerFilter = f; return r; })() : rows;
+    document.getElementById("leadsAnswers").innerHTML = opc.map(p => {
+      const counts = {};
+      sinBarra.forEach(l => { const v = l.respuestas[p.texto] || "Sin respuesta"; counts[v] = (counts[v] || 0) + 1; });
+      const items = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const max = Math.max(1, ...items.map(i => i[1]));
+      const total = sinBarra.length || 1;
+      const isQ = leadsAnswerFilter && leadsAnswerFilter.pregunta === p.texto;
+      const bars = items.map(([v, n]) => {
+        const active = isQ && leadsAnswerFilter.respuesta === v;
+        const cls = active ? " active" : isQ ? " dim" : "";
+        return `<div class="bar-row${cls}" data-q="${esc(p.texto)}" data-a="${esc(v)}" title="Ver solo estos leads">
+          <div class="bar-label">${esc(v)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(n / max) * 100}%"></div></div>
+          <div class="bar-value">${fmtInt(n)}<span class="bar-sub">${fmtPct((n / total) * 100)}</span></div>
+        </div>`;
+      }).join("");
+      return `<div class="chart-card answers-card"><div class="answers-q">${esc(p.texto)}</div>${bars || `<div class="empty-card">Sin respuestas en el período.</div>`}</div>`;
+    }).join("");
+
+    // Filtro activo por respuesta
+    document.getElementById("leadsChips").innerHTML = leadsAnswerFilter
+      ? `<span class="chip">${esc(leadsAnswerFilter.pregunta)} <strong>${esc(leadsAnswerFilter.respuesta)}</strong><button type="button" id="leadsChipClear" aria-label="Quitar filtro">×</button></span>`
+      : "";
+    document.getElementById("leadsCount").textContent = `${fmtInt(rows.length)} lead${rows.length === 1 ? "" : "s"}`;
+
+    // Tabla
+    const head = `<thead><tr><th>Fecha</th><th>Nombre</th><th>WhatsApp / Teléfono</th><th>Email</th>${preguntas.map(p => `<th>${esc(p.texto)}</th>`).join("")}<th>Anuncio</th><th>Red</th></tr></thead>`;
+    const nuevo = Date.now() - 86400000;
+    const body = rows.map(l => {
+      const wa = waLink(l.telefono);
+      return `<tr class="${l.fecha && new Date(l.fecha) > nuevo ? "new" : ""}">
+        <td class="nowrap">${esc(fmtFechaAR(l.fecha))}</td>
+        <td class="nowrap">${esc(l.nombre) || "—"}</td>
+        <td class="nowrap">${wa ? `<a href="${wa}" target="_blank" rel="noopener">${esc(l.telefono)}</a>` : "—"}</td>
+        <td class="nowrap">${l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : "—"}</td>
+        ${preguntas.map(p => `<td class="${p.opciones ? "nowrap" : "wrap"}">${esc(l.respuestas[p.texto]) || `<span class="cell-muted">—</span>`}</td>`).join("")}
+        <td class="nowrap cell-muted">${esc(l.anuncio)}</td>
+        <td><span class="plat">${esc(l.plataforma === "Instagram" ? "IG" : l.plataforma === "Facebook" ? "FB" : l.plataforma)}</span></td>
+      </tr>`;
+    }).join("");
+    const cols = preguntas.length + 6;
+    document.getElementById("leadsTable").innerHTML = head + "<tbody>" + (body || `<tr><td colspan="${cols}" class="cell-muted">Ningún lead coincide con los filtros.</td></tr>`) + "</tbody>";
+    document.getElementById("leadsCsv").disabled = !rows.length;
+  }
+
+  function downloadLeadsCsv() {
+    const rows = filteredLeads();
+    const { preguntas } = leadsBlock();
+    const header = ["Fecha", "Nombre", "Teléfono", "Email", ...preguntas.map(p => p.texto), "Anuncio", "Conjunto", "Red", "ID lead"];
+    const fecha = iso => iso ? new Date(iso).toLocaleString("es-AR", { timeZone: TZ_AR }) : "";
+    const lines = [header, ...rows.map(l => [fecha(l.fecha), l.nombre, l.telefono, l.email, ...preguntas.map(p => l.respuestas[p.texto] || ""), l.anuncio, l.conjunto, l.plataforma, l.id])]
+      .map(r => r.map(v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(";"));
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `leads-${CAMPAIGNS[leadsCamp].key}-${dayAR(new Date().toISOString())}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function showView(view) {
+    document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === view)));
+    document.getElementById("view-resultados").hidden = view !== "resultados";
+    document.getElementById("view-leads").hidden = view !== "leads";
+    if (view === "leads") loadLeads(false);
+  }
+
+  function initViews() {
+    renderLeadsSeg();
+    document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+      history.replaceState(null, "", b.dataset.view === "leads" ? "#leads" : location.pathname + location.search);
+      showView(b.dataset.view);
+    }));
+    document.getElementById("leadsCamp").addEventListener("click", e => {
+      const b = e.target.closest("[data-leadscamp]");
+      if (!b || b.dataset.leadscamp === leadsCamp) return;
+      leadsCamp = b.dataset.leadscamp;
+      leadsAnswerFilter = null;
+      renderLeads();
+    });
+    ["leadsQ", "leadsDesde", "leadsHasta"].forEach(id => document.getElementById(id).addEventListener("input", renderLeads));
+    document.getElementById("leadsReload").addEventListener("click", () => loadLeads(true));
+    document.getElementById("leadsCsv").addEventListener("click", downloadLeadsCsv);
+    document.getElementById("leadsAnswers").addEventListener("click", e => {
+      const r = e.target.closest("[data-q]");
+      if (!r) return;
+      const same = leadsAnswerFilter && leadsAnswerFilter.pregunta === r.dataset.q && leadsAnswerFilter.respuesta === r.dataset.a;
+      leadsAnswerFilter = same ? null : { pregunta: r.dataset.q, respuesta: r.dataset.a };
+      renderLeads();
+    });
+    document.getElementById("leadsChips").addEventListener("click", e => {
+      if (e.target.id === "leadsChipClear") { leadsAnswerFilter = null; renderLeads(); }
+    });
+    showView(location.hash === "#leads" ? "leads" : "resultados");
+  }
+
   async function init() {
     const banner = document.getElementById("loadingBanner");
+    initViews();
     buildBlocks();
     const [ads, emb] = await Promise.allSettled([
       fetchData(),
