@@ -1,6 +1,6 @@
 // Datos de pauta del reporte de IUCBC leídos en vivo desde las APIs de Google Ads y Meta
 // (antes inversión y leads por canal se cargaban a mano en el Google Sheet).
-// Leads en CRM, Calificados, Cierres y Objetivos los carga el equipo (api/iucbc-crm.js).
+// Leads calificados, Inscriptos y Objetivos los carga el equipo (api/iucbc-crm.js).
 //
 // Variables de entorno en Vercel:
 //   META_ACCESS_TOKEN        token del usuario del sistema de BriefBang (ads_read), compartido con Mercado Colón

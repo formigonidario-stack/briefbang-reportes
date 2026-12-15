@@ -397,7 +397,7 @@
     <div id="view-resultados" role="tabpanel" aria-labelledby="tab-resultados">
     <div class="filters-bar">
       <div class="filters-row" id="filtersRow"></div>
-      <button type="button" id="cargaOpen" class="carga-open" title="Cargar Leads en CRM, Calificados, Cierres y Objetivos">✎ Cargar datos</button>
+      <button type="button" id="cargaOpen" class="carga-open" title="Cargar Leads calificados, Inscriptos y Objetivos">✎ Cargar datos</button>
     </div>
 
     <div class="stat-grid" id="statGrid"></div>
@@ -412,13 +412,13 @@
 
     <section>
       <div class="section-title">Real vs Objetivo</div>
-      <div class="section-note" id="objetivosNote">Inversión, leads y cierres reales vs el objetivo mensual cargado en la hoja "Objetivos"</div>
+      <div class="section-note" id="objetivosNote">Inversión, leads e inscriptos reales vs el objetivo mensual cargado en la hoja "Objetivos"</div>
       <div class="chart-card" id="objetivosGrid"></div>
     </section>
 
     <section>
       <div class="section-title">Funnel de conversión</div>
-      <div class="section-note">Leads totales → Leads en CRM → Cierres · costo acumulado por unidad en cada etapa</div>
+      <div class="section-note">Leads → Leads calificados → Inscriptos · costo acumulado por unidad en cada etapa</div>
       <div class="chart-card">
         <div class="funnel" id="funnel"></div>
       </div>
@@ -454,7 +454,7 @@
 
     <section>
       <div class="section-title">Eficiencia por campaña</div>
-      <div class="section-note">Ranking por CPL total y costo por cierre — de más a menos eficiente</div>
+      <div class="section-note">Ranking por CPL total y costo por inscripto — de más a menos eficiente</div>
       <div class="chart-card table-scroll">
         <table id="efficiencyTable"></table>
       </div>
@@ -474,7 +474,7 @@
       <div class="carga-dialog">
         <div class="carga-dialog-icon" aria-hidden="true">!</div>
         <h2 id="cargaConfirmTitle">Vas a modificar datos del reporte</h2>
-        <p id="cargaConfirmText">Lo que cargues o cambies en esta sección modifica los números que ve todo el que entra al reporte (Leads en CRM, Calificados, Cierres y Objetivos). Al guardar, los valores anteriores se reemplazan y <strong>no hay forma de deshacer el cambio</strong>.</p>
+        <p id="cargaConfirmText">Lo que cargues o cambies en esta sección modifica los números que ve todo el que entra al reporte (Leads calificados, Inscriptos y Objetivos). Al guardar, los valores anteriores se reemplazan y <strong>no hay forma de deshacer el cambio</strong>.</p>
         <div class="carga-dialog-actions">
           <button type="button" class="carga-btn ghost" id="cargaConfirmNo">Cancelar</button>
           <button type="button" class="carga-btn danger" id="cargaConfirmYes">Entiendo, quiero cargar datos</button>
@@ -487,7 +487,7 @@
         <div class="carga-panel-head">
           <div>
             <div class="section-title" id="cargaTitle">Carga de datos</div>
-            <div class="section-note">Leads en CRM, Calificados y Cierres por semana, y Objetivos por mes. Lo que se guarda acá lo ve todo el que entra al reporte.</div>
+            <div class="section-note">Leads calificados e Inscriptos por semana, y Objetivos por mes. Lo que se guarda acá lo ve todo el que entra al reporte.</div>
           </div>
           <button type="button" class="carga-close" id="cargaClose" aria-label="Cerrar carga de datos">✕</button>
         </div>
@@ -525,7 +525,7 @@
 
 <script>
   // Pauta (inversión y leads por canal) leída en vivo de las APIs de Google Ads y Meta.
-  // Leads en CRM, Calificados, Cierres y Objetivos los carga el equipo en la sección
+  // Leads calificados (campo leadsCRM), Inscriptos (campo cierres) y Objetivos los carga el equipo en la sección
   // "Carga de datos" del propio reporte (api/iucbc-crm.js). El Google Sheet ya no se usa.
   let records = [];
   let objetivos = [];
@@ -639,13 +639,13 @@
       r.cplTotal = cpl(r.invTotal, r.leadsTotal);
       return r;
     });
-    // leadsCRM usa el mismo objetivo que Leads totales (no hay meta separada).
+    // Leads calificados (leadsCRM) usa la meta "calificados" cargada en Objetivos.
     objetivos = ((crmStore && crmStore.objetivos) || [])
       .filter(o => CAMPAIGNS[o.carrera] && /^\d{4}-\d{2}$/.test(o.mes || ""))
       .map(o => ({
         mes: MONTH_ORDER[Number(o.mes.slice(5, 7)) - 1], carrera: o.carrera,
         invTotal: o.invTotal || 0, leadsTotales: o.leadsTotales || 0,
-        leadsCRM: o.leadsTotales || 0, calificados: o.calificados || 0, cierres: o.cierres || 0,
+        leadsCRM: o.calificados || 0, calificados: o.calificados || 0, cierres: o.cierres || 0,
       }));
   }
 
@@ -1066,8 +1066,8 @@
       { label: "Inversión total", value: fmtMoney(agg.invTotal) },
       { label: "Leads totales", value: fmtInt(agg.leadsTotal) },
       { label: "CPL promedio", value: fmtMoney(agg.cplTotal) },
-      { label: "Leads en CRM", value: fmtInt(agg.leadsCRM) },
-      { label: "Cierres", value: fmtInt(agg.cierres) }
+      { label: "Leads calificados", value: fmtInt(agg.leadsCRM) },
+      { label: "Inscriptos", value: fmtInt(agg.cierres) }
     ];
     document.getElementById("statGrid").innerHTML = tiles.map(t =>
       `<div class="stat-tile"><div class="stat-label">${t.label}</div><div class="stat-value${t.value === "—" ? " muted" : ""}">${t.value}</div></div>`
@@ -1132,9 +1132,9 @@
 
   function renderFunnel(agg) {
     const stages = [
-      { label: "Leads totales", value: agg.leadsTotal, color: "var(--series-meta)" },
-      { label: "Leads en CRM", value: agg.leadsCRM, color: "var(--series-google)" },
-      { label: "Cierres", value: agg.cierres, color: "var(--series-4)" }
+      { label: "Leads", value: agg.leadsTotal, color: "var(--series-meta)" },
+      { label: "Leads calificados", value: agg.leadsCRM, color: "var(--series-google)" },
+      { label: "Inscriptos", value: agg.cierres, color: "var(--series-4)" }
     ];
     const base = stages[0].value || 1;
     let html = "";
@@ -1173,7 +1173,7 @@
     const ranked = [...rowsByCarrera].sort((a, b) => (a.cplTotal || Infinity) - (b.cplTotal || Infinity));
     const head = `<thead><tr>
       <th>#</th><th>Campaña</th><th>CPL Meta</th><th>CPL Google</th><th>CPL Total</th>
-      <th>Costo / Cierre</th>
+      <th>Costo / Inscripto</th>
     </tr></thead>`;
     const body = ranked.map((r, i) => {
       const costPerCierre = r.cierres ? r.invTotal / r.cierres : null;
@@ -1193,7 +1193,7 @@
     const head = `<thead><tr>
       <th>Campaña / Semana</th><th>Inv. Meta</th><th>Inv. Google</th><th>Inv. Total</th>
       <th>Leads Meta</th><th>Leads Google</th><th>Leads Tot.</th>
-      <th>CPL Meta</th><th>CPL Google</th><th>CPL Total</th><th>Leads CRM</th><th>Calificados</th><th>Cierres</th>
+      <th>CPL Meta</th><th>CPL Google</th><th>CPL Total</th><th>Leads calificados</th><th>Inscriptos</th>
     </tr></thead>`;
     // CPL = inversión / leads del canal, igual que en el resto del dashboard (no la columna del sheet)
     const cpl = (inv, leads) => leads ? inv / leads : null;
@@ -1209,11 +1209,10 @@
         <td>${fmtMoney(cpl(r.invGoogle, r.leadsGoogle))}</td>
         <td>${fmtMoney(cpl(r.invTotal, r.leadsTotal))}</td>
         <td>${fmtInt(r.leadsCRM)}</td>
-        <td>${fmtInt(r.calificados)}</td>
         <td>${fmtInt(r.cierres)}</td>
       </tr>`).join("");
     document.getElementById("detailTable").innerHTML = head + "<tbody>" + body + "</tbody>";
-    document.getElementById("detailNote").textContent = "Leads en CRM, Calificados y Cierres se cargan en la sección Carga de datos (botón «Cargar datos», junto a los filtros).";
+    document.getElementById("detailNote").textContent = "Leads calificados e Inscriptos se cargan en la sección Carga de datos (botón «Cargar datos», junto a los filtros).";
   }
 
   // ---------- Período anterior (WoW / MoM) ----------
@@ -1224,8 +1223,8 @@
     { key: "cplTotal", label: "CPL promedio", fmt: fmtMoney, lowerIsBetter: true },
     { key: "cplMeta", label: "CPL Meta", fmt: fmtMoney, lowerIsBetter: true },
     { key: "cplGoogle", label: "CPL Google", fmt: fmtMoney, lowerIsBetter: true },
-    { key: "leadsCRM", label: "Leads en CRM", fmt: fmtInt, lowerIsBetter: false },
-    { key: "cierres", label: "Cierres", fmt: fmtInt, lowerIsBetter: false }
+    { key: "leadsCRM", label: "Leads calificados", fmt: fmtInt, lowerIsBetter: false },
+    { key: "cierres", label: "Inscriptos", fmt: fmtInt, lowerIsBetter: false }
   ];
 
   function getPreviousKeys(selectedSet, allSorted) {
@@ -1332,7 +1331,7 @@
     return Object.values(map);
   }
 
-  // NEAR_TARGET_PCT: umbral de "cerca del objetivo" para Leads / Leads en CRM / Cierres.
+  // NEAR_TARGET_PCT: umbral de "cerca del objetivo" para Leads / Leads calificados / Inscriptos.
   // Verde a partir de este %; por debajo, warning. Cumplir el objetivo (100%) siempre da verde.
   const NEAR_TARGET_PCT = 70;
 
@@ -1367,7 +1366,7 @@
       </div>`;
   }
 
-  // Filas de tasas (% Calificación, % Cierres, Tasa de conversión): valores ya son porcentajes,
+  // Filas de tasas (Tasa de conversión = inscriptos / leads): valores ya son porcentajes,
   // el "avance" es real/objetivo del propio porcentaje — más alto que el objetivo es mejor.
   function objRateRow(label, realRate, targetRate) {
     const pct = targetRate ? (realRate / targetRate) * 100 : null;
@@ -1420,9 +1419,9 @@
           ${objMetricRow("Inversión", realTotal.invTotal, objTotal.invTotal)}
           ${objMetricRow("Leads", realTotal.leadsTotales, objTotal.leadsTotales, { nearTarget: true })}
           ${objCplRow(realCplTotal, objCplTotal)}
-          ${objMetricRow("Leads en CRM", realLeadsCRMRaw, objTotal.leadsCRM, { nearTarget: true })}
-          ${objCplRow(realCplCRM, objCplCRM, "CPL en CRM")}
-          ${objMetricRow("Cierres", realTotal.cierres, objTotal.cierres, { nearTarget: true })}
+          ${objMetricRow("Leads calificados", realLeadsCRMRaw, objTotal.leadsCRM, { nearTarget: true })}
+          ${objCplRow(realCplCRM, objCplCRM, "CPL calificado")}
+          ${objMetricRow("Inscriptos", realTotal.cierres, objTotal.cierres, { nearTarget: true })}
           ${objRateRow("Tasa de conversión", realTasaConv, objTasaConv)}
         </div>
         <div class="obj-divider"></div>`;
@@ -1442,9 +1441,9 @@
           ${objMetricRow("Inversión", real.invTotal, target ? target.invTotal : null)}
           ${objMetricRow("Leads", real.leadsTotal, target ? target.leadsTotales : null, { nearTarget: true })}
           ${objCplRow(real.cplTotal, targetCpl)}
-          ${objMetricRow("Leads en CRM", real.leadsCRM, target ? target.leadsCRM : null, { nearTarget: true })}
-          ${objCplRow(realCplCRM, targetCplCRM, "CPL en CRM")}
-          ${objMetricRow("Cierres", real.cierres || 0, target ? target.cierres : null, { nearTarget: true })}
+          ${objMetricRow("Leads calificados", real.leadsCRM, target ? target.leadsCRM : null, { nearTarget: true })}
+          ${objCplRow(realCplCRM, targetCplCRM, "CPL calificado")}
+          ${objMetricRow("Inscriptos", real.cierres || 0, target ? target.cierres : null, { nearTarget: true })}
           ${objRateRow("Tasa de conversión", realTasaConv, targetTasaConv)}
         </div>`;
     }).join("");
@@ -1517,8 +1516,10 @@
   }
 
   // ---------- Carga de datos (CRM semanal, Objetivos, Historial) ----------
-  const CRM_COLS = [["leadsCRM", "Leads en CRM", 1], ["calificados", "Calificados", 1], ["cierres", "Cierres", 1]];
-  const OBJ_COLS = [["invTotal", "Inversión ($)", 0.01], ["leadsTotales", "Leads totales", 1], ["calificados", "Calificados", 1], ["cierres", "Cierres", 1]];
+  // "calificados" semanal ya no se carga ni se muestra (Leads calificados = leadsCRM); al guardar se reenvía
+  // el valor que ya estaba para no borrarlo.
+  const CRM_COLS = [["leadsCRM", "Leads calificados", 1], ["cierres", "Inscriptos", 1]];
+  const OBJ_COLS = [["invTotal", "Inversión ($)", 0.01], ["leadsTotales", "Leads totales", 1], ["calificados", "Leads calificados", 1], ["cierres", "Inscriptos", 1]];
   const pending = new Map();   // "crm|Carrera|YYYY-MM-DD" o "obj|Carrera|YYYY-MM" → { campo: valor }
   let cargaTab = "crm";
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1644,7 +1645,7 @@
       const cols = kind === "crm" ? CRM_COLS : OBJ_COLS;
       const full = {};
       cols.forEach(([f]) => { full[f] = f in changes ? changes[f] : (storedRow(kind, carrera, period)[f] ?? null); });
-      if (kind === "crm") body.crm.push({ carrera, semana: period, ...full });
+      if (kind === "crm") body.crm.push({ carrera, semana: period, calificados: storedRow(kind, carrera, period).calificados ?? null, ...full });
       else body.objetivos.push({ carrera, mes: period, ...full });
     }
     const btn = document.getElementById("cargaSave");

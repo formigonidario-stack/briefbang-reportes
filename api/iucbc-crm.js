@@ -1,6 +1,7 @@
 // Datos que carga el equipo desde el propio reporte de IUCBC (reemplaza al Google Sheet):
-//   - CRM semanal por carrera: Leads en CRM, Calificados, Cierres
-//   - Objetivos mensuales por carrera: Inversión, Leads, Calificados, Cierres
+//   - CRM semanal por carrera: Leads calificados (leadsCRM), Inscriptos (cierres).
+//     "calificados" semanal quedó en desuso: el reporte ya no lo muestra pero lo conserva al guardar
+//   - Objetivos mensuales por carrera: Inversión, Leads, Leads calificados, Inscriptos (cierres)
 //
 // Se guardan en Upstash Redis (Vercel → Storage / Marketplace → Upstash for Redis).
 // Variables de entorno que agrega la integración (se acepta cualquiera de los dos nombres):
